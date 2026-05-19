@@ -34,12 +34,12 @@ __all__ = ["Compose", "ToTensor", "ToPILImage", "Normalize", "Resize", "Scale", 
            "RandomPerspective", "RandomErasing"]
 
 _pil_interpolation_to_str = {
-    T.InterpolationMode.NEAREST: 'PIL.Image.NEAREST',
-    T.InterpolationMode.BILINEAR: 'PIL.Image.BILINEAR',
-    T.InterpolationMode.BICUBIC: 'PIL.Image.BICUBIC',
-    T.InterpolationMode.LANCZOS: 'PIL.Image.LANCZOS',
-    T.InterpolationMode.HAMMING: 'PIL.Image.HAMMING',
-    T.InterpolationMode.BOX: 'PIL.Image.BOX',
+    Image.NEAREST: 'PIL.Image.NEAREST',
+    Image.BILINEAR: 'PIL.Image.BILINEAR',
+    Image.BICUBIC: 'PIL.Image.BICUBIC',
+    Image.LANCZOS: 'PIL.Image.LANCZOS',
+    Image.HAMMING: 'PIL.Image.HAMMING',
+    Image.BOX: 'PIL.Image.BOX',
 }
 
 def _get_image_size(img):
@@ -230,7 +230,7 @@ class Resize(object):
             ``PIL.Image.NEAREST``
     """
 
-    def __init__(self, size, interpolation=T.InterpolationMode.BILINEAR, interpolation_tg = T.InterpolationMode.NEAREST):
+    def __init__(self, size, interpolation=Image.BILINEAR, interpolation_tg = Image.NEAREST):
         assert isinstance(size, int) or (isinstance(size, Iterable) and len(size) == 2)
         self.size = size
         self.interpolation = interpolation
@@ -645,7 +645,7 @@ class RandomPerspective(object):
     """
 
     def __init__(self, distortion_scale=0.5, p=0.5,
-                 interpolation=T.InterpolationMode.BICUBIC, interpolation_tg = T.InterpolationMode.NEAREST):
+                 interpolation=Image.BICUBIC, interpolation_tg = Image.NEAREST):
         self.p = p
         self.interpolation = interpolation
         self.interpolation_tg = interpolation_tg
@@ -721,7 +721,7 @@ class RandomResizedCrop(object):
     """
 
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.),
-                 interpolation=T.InterpolationMode.BILINEAR, interpolation_tg = T.InterpolationMode.NEAREST):
+                 interpolation=Image.BILINEAR, interpolation_tg = Image.NEAREST):
         if isinstance(size, tuple):
             self.size = size
         else:
@@ -1078,8 +1078,8 @@ class RandomRotation(object):
 
     """
 
-    def __init__(self, degrees, resample=False, resample_tg=False, interpolation=T.InterpolationMode.BILINEAR,
-                 interpolation_tg = T.InterpolationMode.NEAREST, expand=False, center=None, fill=0, fill_tg=(0,)): #
+    def __init__(self, degrees, resample=False, resample_tg=False, interpolation=Image.BILINEAR,
+                 interpolation_tg = Image.NEAREST, expand=False, center=None, fill=0, fill_tg=(0,)): #
         if isinstance(degrees, numbers.Number):
             if degrees < 0:
                 raise ValueError("If degrees is a single number, it must be positive.")
@@ -1176,7 +1176,7 @@ class RandomAffine(object):
     """
 
     def __init__(self, degrees, translate=None, scale=None, shear=None,
-                 resample=None, resample_tg=None, fill=0):#fillcolor=0):
+                 resample=0, resample_tg=0, fill=0):#fillcolor=0):
         if isinstance(degrees, numbers.Number):
             if degrees < 0:
                 raise ValueError("If degrees is a single number, it must be positive.")
@@ -1266,10 +1266,10 @@ class RandomAffine(object):
         """
         ret = self.get_params(self.degrees, self.translate, self.scale, self.shear, img.size)
         if target is not None:
-            return F.affine(img, *ret, resample=self.resample, fill=self.fill), \
-                   F.affine(target, *ret, resample=self.resample_tg, fill=self.fill)
+            return F.affine(img, *ret, resample=self.resample, fillcolor=self.fill), \
+                   F.affine(target, *ret, resample=self.resample_tg, fillcolor=self.fill)
                    # resample = False is by default nearest, appropriate for targets
-        return F.affine(img, *ret, resample=self.resample, fill=self.fill)
+        return F.affine(img, *ret, resample=self.resample, fillcolor=self.fill)
 
     def __repr__(self):
         s = '{name}(degrees={degrees}'

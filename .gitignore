@@ -13,7 +13,7 @@ __pycache__
 data
 
 # Ignore result directories
-# experiments/
+experiments/
 results/
 
 instructions_vessels_training_testing

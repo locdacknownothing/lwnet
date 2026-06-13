@@ -16,9 +16,7 @@ import warnings
 
 from torchvision.transforms import functional as F
 import torchvision.transforms as T
-import pkg_resources
-import distutils.version
-TORCHVISION_VERSION = distutils.version.LooseVersion(pkg_resources.require('torchvision')[0].version)
+
 
 if sys.version_info < (3, 3):
     Sequence = collections.Sequence
@@ -1121,20 +1119,12 @@ class RandomRotation(object):
 
         angle = self.get_params(self.degrees)
 
-        if TORCHVISION_VERSION <= distutils.version.LooseVersion("0.4.2"):
-            # the "fill" argument was only introduced in torchvision==0.5.0
-            if target is not None:
-                return F.rotate(img, angle, self.resample, self.expand, self.center), \
-                       F.rotate(target, angle, self.resample_tg, self.expand, self.center) #
-                       # resample = False is by default nearest, appropriate for targets
-            return F.rotate(img, angle, self.resample, self.expand, self.center)
-
-        else:
-            if target is not None:
-                return F.rotate(img, angle, self.interpolation, self.expand, self.center, self.fill, resample=None), \
-                       F.rotate(target, angle, self.interpolation_tg, self.expand, self.center, self.fill_tg, resample=None) #
-                       # resample = False is by default nearest, appropriate for targets
-            return F.rotate(img, angle, self.interpolation, self.expand, self.center, self.fill_tg, resample=None)
+        # torchvision 0.4.2: F.rotate(img, angle, resample, expand, center)
+        # the "fill" argument was only introduced in torchvision==0.5.0
+        if target is not None:
+            return F.rotate(img, angle, self.resample, self.expand, self.center), \
+                   F.rotate(target, angle, self.resample_tg, self.expand, self.center)
+        return F.rotate(img, angle, self.resample, self.expand, self.center)
 
     def __repr__(self):
         format_string = self.__class__.__name__ + '(degrees={0}'.format(self.degrees)
@@ -1425,7 +1415,7 @@ class RandomErasing(object):
                 j = random.randint(0, img_w - w)
                 if isinstance(value, numbers.Number):
                     v = value
-                elif isinstance(value, torch._six.string_classes):
+                elif isinstance(value, str):
                     v = torch.empty([img_c, h, w], dtype=torch.float32).normal_()
                 elif isinstance(value, (list, tuple)):
                     v = torch.tensor(value, dtype=torch.float32).view(-1, 1, 1).expand(-1, h, w)

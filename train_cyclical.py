@@ -13,7 +13,7 @@ from utils.evaluation import evaluate, ewma
 from utils.model_saving_loading import save_model, str2bool, load_model
 from utils.reproducibility import set_seeds
 
-from torch.optim.lr_scheduler import CosineAnnealingLR
+# from torch.optim.lr_scheduler import CosineAnnealingLR
 
 # argument parsing
 parser = argparse.ArgumentParser()
@@ -237,7 +237,7 @@ if __name__ == '__main__':
         save_path = args.save_path
         if save_path == 'date_time':
             save_path = datetime.now().strftime("%Y-%m-%d-%H:%M:%S")
-        experiment_path=osp.join('experiments', save_path)
+        experiment_path=osp.join('results', save_path)
         args.experiment_path = experiment_path
         os.makedirs(experiment_path, exist_ok=True)
 

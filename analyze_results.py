@@ -6,7 +6,7 @@ import pandas as pd
 from tqdm import tqdm
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.metrics import roc_curve, auc, confusion_matrix, accuracy_score
+from sklearn.metrics import roc_curve, auc, confusion_matrix, accuracy_score, jaccard_score
 from sklearn.metrics import matthews_corrcoef
 from utils.evaluation import dice_score
 from utils.model_saving_loading import str2bool
@@ -26,7 +26,8 @@ parser.add_argument('--public', type=str2bool, nargs='?', const=True, default=Tr
 
 def get_labels_preds(path_to_preds, csv_path):
     df = pd.read_csv(csv_path)
-    im_list, mask_list, gt_list = df.im_paths, df.mask_paths, df.gt_paths
+    im_list, gt_list = df.im_paths, df.gt_paths
+    mask_list = df.mask_paths if 'mask_paths' in df.columns else None
     all_bin_preds = []
     all_preds = []
     all_gts = []
@@ -34,10 +35,13 @@ def get_labels_preds(path_to_preds, csv_path):
         im_path = im_list[i].rsplit('/', 1)[-1]
         pred_path = osp.join(path_to_preds, im_path[:-4] + '.png')
         gt_path = gt_list[i]
-        mask_path = mask_list[i]
 
         gt = np.array(Image.open(gt_path)).astype(bool)
-        mask = np.array(Image.open(mask_path).convert('L')).astype(bool)
+        if mask_list is not None:
+            mask_path = mask_list[i]
+            mask = np.array(Image.open(mask_path).convert('L')).astype(bool)
+        else:
+            mask = np.ones_like(gt, dtype=bool)
         from skimage import img_as_float
         try: pred = img_as_float(np.array(Image.open(pred_path)))
         except FileNotFoundError:
@@ -118,13 +122,15 @@ def compute_performance(preds, gts, save_path=None, opt_threshold=None, cut_off=
 
     dice = dice_score(gts, bin_preds)
 
+    jaccard = jaccard_score(gts, bin_preds)
+
     mcc = matthews_corrcoef(gts.astype(int), bin_preds.astype(int))
 
     tn, fp, fn, tp = confusion_matrix(gts, preds > opt_threshold).ravel()
     specificity = tn / (tn + fp)
     sensitivity = tp / (tp + fn)
 
-    return global_auc, acc, dice, mcc, specificity, sensitivity, opt_threshold
+    return global_auc, acc, dice, jaccard, mcc, specificity, sensitivity, opt_threshold
 
 if __name__ == '__main__':
     '''
@@ -170,12 +176,13 @@ if __name__ == '__main__':
     if 'HRF' in train_dataset: csv_path = osp.join('data', train_dataset, 'train_full_res.csv')
     preds, gts = get_labels_preds(path_train_preds, csv_path = csv_path)
     os.makedirs(save_path, exist_ok=True)
-    global_auc_tr, acc_tr, dice_tr, mcc_tr, spec_tr, sens_tr, opt_thresh_tr =\
+    global_auc_tr, acc_tr, dice_tr, jaccard_tr, mcc_tr, spec_tr, sens_tr, opt_thresh_tr =\
         compute_performance(preds, gts, save_path=save_path, opt_threshold=None, cut_off=cut_off, mode='train')
 
     perf_df_train = pd.DataFrame({'auc': global_auc_tr,
                                 'acc': acc_tr,
                                 'dice/F1': dice_tr,
+                                'jaccard': jaccard_tr,
                                 'MCC': mcc_tr,
                                 'spec': spec_tr,
                                 'sens': sens_tr,
@@ -187,15 +194,16 @@ if __name__ == '__main__':
     csv_path = osp.join('data', train_dataset, 'val.csv')
     if 'HRF' in train_dataset: csv_path = osp.join('data', train_dataset, 'val_full_res.csv')
     preds, gts = get_labels_preds(path_train_preds, csv_path = csv_path)
-    global_auc_vl, acc_vl, dice_vl, mcc_vl, spec_vl, sens_vl, _ =\
+    global_auc_vl, acc_vl, dice_vl, jaccard_vl, mcc_vl, spec_vl, sens_vl, _ =\
         compute_performance(preds, gts, save_path=save_path, opt_threshold=opt_thresh_tr, cut_off=cut_off, mode='train')
-    perf_df_train = pd.DataFrame({'auc': global_auc_vl,
-                                  'acc': acc_vl,
-                                  'dice/F1': dice_vl,
-                                  'MCC': mcc_vl,
-                                  'spec': spec_vl,
-                                  'sens': sens_vl}, index=[0])
-    perf_df_train.to_csv(perf_csv_path, index=False)
+    perf_df_val = pd.DataFrame({'auc': global_auc_vl,
+                                'acc': acc_vl,
+                                'dice/F1': dice_vl,
+                                'jaccard': jaccard_vl,
+                                'MCC': mcc_vl,
+                                'spec': spec_vl,
+                                'sens': sens_vl}, index=[0])
+    perf_df_val.to_csv(perf_csv_path, index=False)
 
     print('*Analyzing performance in {} test set'.format(test_dataset))
     print('* Reading predictions from {}'.format(path_test_preds))
@@ -213,11 +221,12 @@ if __name__ == '__main__':
     else: path_test_csv = osp.join('private_data', test_dataset, csv_name)
 
     preds, gts = get_labels_preds(path_test_preds, csv_path = path_test_csv)
-    global_auc_test, acc_test, dice_test, mcc_test, spec_test, sens_test, _ = \
+    global_auc_test, acc_test, dice_test, jaccard_test, mcc_test, spec_test, sens_test, _ = \
         compute_performance(preds, gts, save_path=save_path, opt_threshold=opt_thresh_tr)
     perf_df_test = pd.DataFrame({'auc': global_auc_test,
                                  'acc': acc_test,
                                  'dice/F1': dice_test,
+                                 'jaccard': jaccard_test,
                                  'MCC': mcc_test,
                                  'spec': spec_test,
                                  'sens': sens_test}, index=[0])
@@ -226,6 +235,7 @@ if __name__ == '__main__':
     print('AUC in Train/Val/Test set is {:.4f}/{:.4f}/{:.4f}'.format(global_auc_tr, global_auc_vl, global_auc_test))
     print('Accuracy in Train/Val/Test set is {:.4f}/{:.4f}/{:.4f}'.format(acc_tr, acc_vl, acc_test))
     print('Dice/F1 score in Train/Val/Test set is {:.4f}/{:.4f}/{:.4f}'.format(dice_tr, dice_vl, dice_test))
+    print('Jaccard score in Train/Val/Test set is {:.4f}/{:.4f}/{:.4f}'.format(jaccard_tr, jaccard_vl, jaccard_test))
     print('MCC score in Train/Val/Test set is {:.4f}/{:.4f}/{:.4f}'.format(mcc_tr, mcc_vl, mcc_test))
     print('Specificity in Train/Val/Test set is {:.4f}/{:.4f}/{:.4f}'.format(spec_tr, spec_vl, spec_test))
     print('Sensitivity in Train/Val/Test set is {:.4f}/{:.4f}/{:.4f}'.format(sens_tr, sens_vl, sens_test))

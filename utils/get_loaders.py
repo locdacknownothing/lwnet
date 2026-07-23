@@ -15,7 +15,7 @@ class TrainDataset(Dataset):
         df = pd.read_csv(csv_path)
         self.im_list = df.im_paths
         self.gt_list = df.gt_paths
-        self.mask_list = df.mask_paths
+        self.mask_list = df.mask_paths if 'mask_paths' in df.columns else None
         self.transforms = transforms
         self.label_values = label_values  # for use in label_encoding
 
@@ -37,7 +37,10 @@ class TrainDataset(Dataset):
         # load image and labels
         img = Image.open(self.im_list[index])
         target = Image.open(self.gt_list[index])
-        mask = Image.open(self.mask_list[index]).convert('L')
+        if self.mask_list is not None:
+            mask = Image.open(self.mask_list[index]).convert('L')
+        else:
+            mask = Image.new('L', img.size, 255)
 
         img, target, mask = self.crop_to_fov(img, target, mask)
 
@@ -67,7 +70,7 @@ class TestDataset(Dataset):
     def __init__(self, csv_path, tg_size):
         df = pd.read_csv(csv_path)
         self.im_list = df.im_paths
-        self.mask_list = df.mask_paths
+        self.mask_list = df.mask_paths if 'mask_paths' in df.columns else None
         self.tg_size = tg_size
 
     def crop_to_fov(self, img, mask):
@@ -79,7 +82,10 @@ class TestDataset(Dataset):
     def __getitem__(self, index):
         # # load image and mask
         img = Image.open(self.im_list[index])
-        mask = Image.open(self.mask_list[index]).convert('L')
+        if self.mask_list is not None:
+            mask = Image.open(self.mask_list[index]).convert('L')
+        else:
+            mask = Image.new('L', img.size, 255)
         img, coords_crop = self.crop_to_fov(img, mask)
         original_sz = img.size[1], img.size[0]  # in numpy convention
 
@@ -117,10 +123,10 @@ def build_pseudo_dataset(train_csv_path, test_csv_path, path_to_preds):
 
     train_im_list = list(train_df.im_paths)
     train_gt_list = list(train_df.gt_paths)
-    train_mask_list = list(train_df.mask_paths)
+    train_mask_list = list(train_df.mask_paths) if 'mask_paths' in train_df.columns else None
 
     test_im_list = list(test_df.im_paths)
-    test_mask_list = list(test_df.mask_paths)
+    test_mask_list = list(test_df.mask_paths) if 'mask_paths' in test_df.columns else None
 
     test_preds = [n for n in os.listdir(path_to_preds) if 'binary' not in n and 'perf' not in n]
     test_pseudo_gt_list = []
@@ -134,7 +140,8 @@ def build_pseudo_dataset(train_csv_path, test_csv_path, path_to_preds):
                 break
     train_im_list.extend(test_im_list)
     train_gt_list.extend(test_pseudo_gt_list)
-    train_mask_list.extend(test_mask_list)
+    if train_mask_list is not None and test_mask_list is not None:
+        train_mask_list.extend(test_mask_list)
     return train_im_list, train_gt_list, train_mask_list
 
 

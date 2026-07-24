@@ -36,7 +36,7 @@ def get_labels_preds(path_to_preds, csv_path):
         pred_path = osp.join(path_to_preds, im_path[:-4] + '.png')
         gt_path = gt_list[i]
 
-        gt = np.array(Image.open(gt_path)).astype(bool)
+        gt = np.array(Image.open(gt_path).convert('L')).astype(bool)
         if mask_list is not None:
             mask_path = mask_list[i]
             mask = np.array(Image.open(mask_path).convert('L')).astype(bool)
@@ -46,6 +46,8 @@ def get_labels_preds(path_to_preds, csv_path):
         try: pred = img_as_float(np.array(Image.open(pred_path)))
         except FileNotFoundError:
             sys.exit('---- no predictions found at {} (maybe run first generate_results.py?) ---- '.format(path_to_preds))
+
+        # print(gt_path, gt.shape)
         gt_flat = gt.ravel()
         mask_flat = mask.ravel()
         pred_flat = pred.ravel()
